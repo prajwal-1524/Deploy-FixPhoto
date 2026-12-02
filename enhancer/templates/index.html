@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FixPhoto — AI Photo Enhancer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070a12;--card:rgba(15,21,36,.72);--border:rgba(255,255,255,.09);--accent:#6366f1;--text:#f8fafc;--muted:#94a3b8}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',system-ui,sans-serif}
+body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:48px 20px 64px;overflow-x:hidden}
+body::before,body::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(90px);opacity:.5;pointer-events:none}
+body::before{width:520px;height:520px;background:rgba(99,102,241,.35);top:-120px;left:calc(10% + var(--mx,0px));transition:left .6s ease-out}
+body::after{width:480px;height:480px;background:rgba(168,85,247,.28);bottom:-140px;right:calc(8% - var(--mx,0px));transition:right .6s ease-out}
+
+header{text-align:center;max-width:640px;margin-bottom:36px}
+.badge{display:inline-block;padding:6px 14px;background:rgba(99,102,241,.14);border:1px solid rgba(99,102,241,.35);color:#c7d2fe;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.5px;margin-bottom:16px;text-transform:uppercase}
+h1{font-size:clamp(2rem,6vw,3.1rem);font-weight:700;letter-spacing:-.035em;line-height:1.1;margin-bottom:14px;background:linear-gradient(135deg,#fff 25%,#a5b4fc 70%,#d8b4fe 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+p.subtitle{color:var(--muted);font-size:1.05rem;line-height:1.6}
+
+.container{width:100%;max-width:800px;background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:24px;padding:32px;box-shadow:0 30px 60px -20px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06)}
+
+.drop-zone{border:2px dashed rgba(148,163,184,.28);border-radius:18px;padding:46px 20px;text-align:center;cursor:pointer;transition:border-color .25s,background .25s,transform .25s;background:rgba(10,15,28,.45)}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(--accent);background:rgba(99,102,241,.09)}
+.drop-zone.dragover{transform:scale(1.015)}
+.drop-zone:focus-visible{outline:2px solid #a5b4fc;outline-offset:3px}
+.upload-icon{width:56px;height:56px;background:linear-gradient(135deg,rgba(99,102,241,.25),rgba(168,85,247,.2));border-radius:16px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;font-size:26px;transition:transform .3s}
+.drop-zone:hover .upload-icon,.drop-zone.dragover .upload-icon{transform:translateY(-4px) rotate(-6deg)}
+.drop-zone h3{font-size:1.1rem;font-weight:600;margin-bottom:6px}
+.drop-zone span{font-size:.875rem;color:var(--muted)}
+
+.preview-chip{display:none;align-items:center;gap:14px;margin-top:16px;padding:10px 14px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px}
+.preview-chip.show{display:flex;animation:pop .35s cubic-bezier(.2,1.2,.4,1)}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.preview-chip img{width:56px;height:56px;object-fit:cover;border-radius:10px}
+.preview-chip .meta{flex:1;min-width:0;text-align:left}
+.preview-chip .meta b{display:block;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview-chip .meta small{color:var(--muted);font-size:.8rem}
+.preview-chip button{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:6px 10px;border-radius:8px}
+.preview-chip button:hover{color:var(--text);background:rgba(255,255,255,.08)}
+
+.actions{display:flex;justify-content:center;gap:12px;margin-top:24px;flex-wrap:wrap}
+.btn{padding:13px 28px;font-size:.95rem;font-weight:600;border-radius:12px;border:none;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s;display:inline-flex;align-items:center;gap:8px;text-decoration:none;position:relative;overflow:hidden;color:#fff}
+.btn:focus-visible{outline:2px solid #a5b4fc;outline-offset:3px}
+.btn-primary{background:linear-gradient(135deg,#6366f1,#8b5cf6 60%,#a855f7);box-shadow:0 10px 24px -6px rgba(99,102,241,.6)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 30px -6px rgba(99,102,241,.75)}
+.btn-primary:active{transform:scale(.98)}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-secondary{background:rgba(255,255,255,.07);border:1px solid var(--border)}
+.btn-secondary:hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);transform:scale(0);animation:rip .6s ease-out;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+
+.status-bar{display:none;flex-direction:column;align-items:center;gap:12px;margin-top:22px;color:#c7d2fe;font-size:.95rem;text-align:center}
+.status-bar.error{color:#fecaca}
+.status-row{display:flex;align-items:center;gap:10px}
+.spinner{width:18px;height:18px;border:2.5px solid rgba(165,180,252,.3);border-top-color:#818cf8;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress{width:min(320px,80%);height:4px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#6366f1,#a855f7);border-radius:99px;animation:slide 1.3s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-120%)}100%{transform:translateX(300%)}}
+.status-bar.done .spinner,.status-bar.done .progress,.status-bar.error .spinner,.status-bar.error .progress{display:none}
+
+.result-section{display:none;margin-top:34px;animation:fadeIn .5s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.comparison-wrapper{position:relative;width:100%;max-width:680px;max-height:75vh;margin:0 auto;border-radius:16px;overflow:hidden;border:1px solid var(--border);user-select:none;-webkit-user-select:none;aspect-ratio:4/3;background:#0b1120;box-shadow:0 20px 40px -16px rgba(0,0,0,.6);touch-action:pan-y}
+.comparison-wrapper img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none;transition:transform .35s ease;transform-origin:var(--zx,50%) var(--zy,50%)}
+.comparison-wrapper.zoom img{transform:scale(2.2)}
+.comparison-wrapper.zoom{cursor:zoom-out}
+.img-overlay{position:absolute;top:0;left:0;width:50%;height:100%;overflow:hidden}
+.img-overlay img{max-width:none}
+.slider-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.6);pointer-events:none}
+.slider-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;background:#fff;color:#0f172a;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-shadow:0 6px 16px rgba(0,0,0,.45);pointer-events:none;transition:transform .2s,box-shadow .2s}
+.comparison-wrapper.dragging .slider-handle{transform:translate(-50%,-50%) scale(1.15);box-shadow:0 0 0 8px rgba(255,255,255,.18),0 6px 16px rgba(0,0,0,.45)}
+.label-tag{position:absolute;top:14px;padding:5px 11px;background:rgba(7,10,18,.72);backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:8px;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;z-index:5;transition:opacity .25s}
+.label-before{left:14px;color:#cbd5e1}
+.label-after{right:14px;color:#c7d2fe}
+input[type="range"].slider-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;z-index:10}
+/* Shown when only the enhanced image exists (e.g. after a page refresh) */
+.comparison-wrapper.solo .img-overlay,.comparison-wrapper.solo .slider-line,.comparison-wrapper.solo .slider-handle,.comparison-wrapper.solo .slider-input,.comparison-wrapper.solo .label-before{display:none}
+.hint{text-align:center;margin-top:12px;font-size:.8rem;color:var(--muted)}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,40px);background:#111a2e;border:1px solid var(--border);color:var(--text);padding:12px 18px;border-radius:12px;font-size:.9rem;opacity:0;pointer-events:none;transition:all .35s;z-index:99;max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:rgba(248,113,113,.5);color:#fecaca}
+
+@media(max-width:560px){.container{padding:20px;border-radius:20px}.drop-zone{padding:34px 14px}.btn{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">✨ AI Image Restoration</div>
+  <h1>Turn Blurry Photos Into Crisp HD</h1>
+  <p class="subtitle">Upscale resolution, sharpen details, and enhance lighting automatically in seconds.</p>
+</header>
+
+<div class="container">
+  <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="Upload a photo">
+    <div class="upload-icon">📸</div>
+    <h3>Click to upload or drag and drop</h3>
+    <span>Supports JPG, PNG, or WEBP (Max 10MB)</span>
+    <input type="file" id="imageInput" accept="image/*" hidden>
+  </div>
+
+  <div class="preview-chip" id="previewChip">
+    <img id="previewThumb" alt="Selected photo preview">
+    <div class="meta"><b id="previewName"></b><small id="previewSize"></small></div>
+    <button type="button" id="clearBtn" aria-label="Remove photo" title="Remove photo">×</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="enhanceBtn" onclick="uploadImage()">✨ Enhance Photo</button>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="status-row">
+      <div class="spinner"></div>
+      <span id="status">Enhancing photo with AI...</span>
+    </div>
+    <div class="progress"><i></i></div>
+  </div>
+
+  <div class="result-section" id="resultSection">
+    <div class="comparison-wrapper" id="compWrapper">
+      <span class="label-tag label-before">Original</span>
+      <span class="label-tag label-after">Enhanced HD</span>
+
+      <img id="enhancedImg" alt="Enhanced">
+
+      <div class="img-overlay" id="imgOverlay">
+        <img id="originalImg" alt="Original">
+      </div>
+
+      <div class="slider-line" id="sliderLine"></div>
+      <div class="slider-handle" id="sliderHandle">↔</div>
+      <input type="range" min="0" max="100" value="50" class="slider-input" id="sliderRange" aria-label="Compare original and enhanced">
+    </div>
+    <p class="hint" id="hint">Drag the slider to compare · double-click to zoom</p>
+
+    <div class="actions">
+      <button class="btn btn-primary" onclick="downloadImage()">⬇ Download Image</button>
+      <a id="viewLink" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">View Full Size</a>
+      <button class="btn btn-secondary" onclick="resetAll()">↺ Enhance Another</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX_SIZE = 10 * 1024 * 1024;
+let currentEnhancedUrl = "";
+let statusTimer = null;
+
+/* ---------- helpers ---------- */
+function toast(msg, isErr) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.className = 'toast', 3500);
+}
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+
+function setBusy(busy) {
+    const bar = $('statusBar');
+    $('enhanceBtn').disabled = busy;
+    clearInterval(statusTimer);
+    bar.classList.remove('done', 'error');
+    if (busy) {
+        const steps = ["Enhancing photo with AI... please wait", "Analyzing details...", "Sharpening and upscaling...", "Balancing light and color...", "Almost done..."];
+        let i = 0;
+        $('status').innerText = steps[0];
+        bar.style.display = 'flex';
+        statusTimer = setInterval(() => { i = Math.min(i + 1, steps.length - 1); $('status').innerText = steps[i]; }, 3000);
+    }
+}
+
+function showStatus(text, kind) {
+    const bar = $('statusBar');
+    bar.style.display = 'flex';
+    bar.classList.remove('done', 'error');
+    bar.classList.add(kind);
+    $('status').innerText = text;
+}
+
+/* ---------- restore last result after refresh ---------- */
+window.onload = function () {
+    const savedUrl = sessionStorage.getItem("lastEnhancedUrl");
+    if (savedUrl) showEnhancedResult(savedUrl, false);
+};
+
+function showEnhancedResult(url, hasOriginal = true) {
+    currentEnhancedUrl = url;
+    $('enhancedImg').src = url;
+    $('viewLink').href = url;
+    $('compWrapper').classList.toggle('solo', !hasOriginal);
+    $('hint').innerText = hasOriginal ? 'Drag the slider to compare · double-click to zoom' : 'Double-click the photo to zoom';
+    $('sliderRange').value = 50;
+    setPos(50);
+    $('resultSection').style.display = 'block';
+    $('resultSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/* ---------- upload to backend ---------- */
+async function uploadImage() {
+    const fileInput = $('imageInput');
+    const file = fileInput.files[0];
+    if (!file) return toast("Please select an image first!", true);
+    if (!file.type.startsWith('image/')) return toast("Please choose an image file.", true);
+    if (file.size > MAX_SIZE) return toast("That photo is over 10MB. Choose a smaller one.", true);
+
+    $('originalImg').src = URL.createObjectURL(file);
+    $('resultSection').style.display = 'none';
+    setBusy(true);
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    try {
+        const response = await fetch('/enhance/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+            body: formData
+        });
+
+        let data = {};
+        try { data = await response.json(); } catch (e) { /* server returned non-JSON */ }
+
+        if (data.enhanced_url) {
+            clearInterval(statusTimer);
+            showStatus("Done!", 'done');
+            sessionStorage.setItem("lastEnhancedUrl", data.enhanced_url);
+            showEnhancedResult(data.enhanced_url, true);
+            toast("Your photo is ready ✨");
+        } else {
+            throw new Error(data.error || ("Server error (" + response.status + ")"));
+        }
+    } catch (err) {
+        console.error(err);
+        clearInterval(statusTimer);
+        showStatus("Error: " + err.message, 'error');
+        toast("Could not enhance the photo.", true);
+    } finally {
+        $('enhanceBtn').disabled = false;
+    }
+}
+
+/* ---------- force direct download without leaving the page ---------- */
+async function downloadImage() {
+    if (!currentEnhancedUrl) return;
+    try {
+        const response = await fetch(currentEnhancedUrl);
+        const blob = await response.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = 'enhanced_photo.jpg';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+        toast("Download started");
+    } catch (e) {
+        window.open(currentEnhancedUrl, '_blank', 'noopener'); // fallback
+    }
+}
+
+function resetAll() {
+    sessionStorage.removeItem("lastEnhancedUrl");
+    currentEnhancedUrl = "";
+    $('imageInput').value = '';
+    $('previewChip').classList.remove('show');
+    $('resultSection').style.display = 'none';
+    $('statusBar').style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- upload zone: click, drag & drop, preview ---------- */
+const zone = $('dropZone'), input = $('imageInput');
+
+function showPreview(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast('Please choose an image file (JPG, PNG or WEBP).', true); input.value = ''; return; }
+    if (file.size > MAX_SIZE) { toast('That photo is over 10MB. Choose a smaller one.', true); input.value = ''; return; }
+    $('previewThumb').src = URL.createObjectURL(file);
+    $('previewName').textContent = file.name;
+    $('previewSize').textContent = fmtSize(file.size);
+    $('previewChip').classList.add('show');
+}
+
+zone.addEventListener('click', () => input.click());
+zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+input.addEventListener('change', () => showPreview(input.files[0]));
+$('clearBtn').addEventListener('click', () => { input.value = ''; $('previewChip').classList.remove('show'); });
+
+['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('dragover'); }));
+['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('dragover'); }));
+zone.addEventListener('drop', ev => {
+    const f = ev.dataTransfer.files[0];
+    if (!f) return;
+    const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files;
+    showPreview(f);
+});
+
+/* ---------- before / after slider ---------- */
+const wrap = $('compWrapper'), range = $('sliderRange'), overlay = $('imgOverlay'),
+      line = $('sliderLine'), handle = $('sliderHandle'), orig = $('originalImg');
+
+function sync() { orig.style.width = wrap.offsetWidth + 'px'; orig.style.height = wrap.offsetHeight + 'px'; }
+function setPos(v) {
+    overlay.style.width = v + '%';
+    line.style.left = v + '%';
+    handle.style.left = v + '%';
+    wrap.querySelector('.label-before').style.opacity = v < 14 ? 0 : 1;
+    wrap.querySelector('.label-after').style.opacity = v > 86 ? 0 : 1;
+}
+range.addEventListener('input', () => { sync(); setPos(range.value); });
+range.addEventListener('pointerdown', () => wrap.classList.add('dragging'));
+['pointerup', 'pointercancel', 'pointerleave'].forEach(e => range.addEventListener(e, () => wrap.classList.remove('dragging')));
+new ResizeObserver(sync).observe(wrap);
+
+// Match the box to the photo's real shape
+orig.addEventListener('load', () => { if (orig.naturalWidth) wrap.style.aspectRatio = orig.naturalWidth + ' / ' + orig.naturalHeight; sync(); });
+$('enhancedImg').addEventListener('load', e => {
+    if (wrap.classList.contains('solo') && e.target.naturalWidth) wrap.style.aspectRatio = e.target.naturalWidth + ' / ' + e.target.naturalHeight;
+    sync();
+});
+setPos(50);
+
+wrap.addEventListener('dblclick', e => {
+    const r = wrap.getBoundingClientRect();
+    wrap.style.setProperty('--zx', ((e.clientX - r.left) / r.width * 100) + '%');
+    wrap.style.setProperty('--zy', ((e.clientY - r.top) / r.height * 100) + '%');
+    wrap.classList.toggle('zoom');
+});
+
+/* ---------- small extras ---------- */
+document.querySelectorAll('.btn').forEach(b => b.addEventListener('click', e => {
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), d = document.createElement('span');
+    d.className = 'ripple';
+    d.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+    b.appendChild(d);
+    setTimeout(() => d.remove(), 600);
+}));
+window.addEventListener('pointermove', e => document.body.style.setProperty('--mx', ((e.clientX / innerWidth) - .5) * 80 + 'px'));
+</script>
+</body>
+</html>
